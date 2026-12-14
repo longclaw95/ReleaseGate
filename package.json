@@ -1,0 +1,13 @@
+{
+  "name": "releasegate",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "test": "npm --prefix backend test",
+    "build": "npm --prefix backend run build"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}
