@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Headers, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Headers, BadRequestException } from '@nestjs/common';
 import { ChangeRequestsService } from './change-requests.service.js';
 import { CreateChangeRequestDto } from './dto/create-change-request.dto.js';
 import { DecideChangeRequestDto } from './dto/decide-change-request.dto.js';
@@ -9,15 +9,14 @@ import { UserRole } from '../domain/change-request/types.js';
  * Auth simplifiée pour la démo : l'acteur est passé en headers.
  * X-User-Id  : identifiant de l'utilisateur
  * X-User-Role: rôle parmi REQUESTER | APPROVER | MANAGER | READER
- *
- * En production, ces informations viendraient d'un JWT validé.
+ * En production, ces valeurs viendraient d'un JWT validé.
  */
 function extractActor(userId: string | undefined, userRole: string | undefined): Actor {
   if (!userId || !userRole) {
     throw new BadRequestException('Headers X-User-Id et X-User-Role requis');
   }
   if (!Object.values(UserRole).includes(userRole as UserRole)) {
-    throw new BadRequestException(`Rôle invalide : ${userRole}`);
+    throw new BadRequestException(`Role invalide : ${userRole}`);
   }
   return { id: userId, role: userRole as UserRole };
 }
@@ -43,6 +42,15 @@ export class ChangeRequestsController {
     @Body() dto: DecideChangeRequestDto,
   ) {
     return this.service.decide(extractActor(userId, userRole), id, dto);
+  }
+
+  @Delete(':id')
+  cancel(
+    @Headers('x-user-id') userId: string,
+    @Headers('x-user-role') userRole: string,
+    @Param('id') id: string,
+  ) {
+    return this.service.cancel(extractActor(userId, userRole), id);
   }
 
   @Get()

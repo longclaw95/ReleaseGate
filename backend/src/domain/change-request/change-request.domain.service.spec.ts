@@ -39,6 +39,31 @@ describe('ChangeRequestDomainService', () => {
     );
   });
 
+  // ─── validateCancellation ─────────────────────────────────────────────────
+
+  describe('validateCancellation', () => {
+    it('accepte le demandeur sur une demande PENDING', () => {
+      expect(() =>
+        svc.validateCancellation({ id: 'alice', role: UserRole.REQUESTER }, 'alice', ChangeRequestStatus.PENDING),
+      ).not.toThrow();
+    });
+
+    it('bloque un tiers qui tente d annuler', () => {
+      expect(() =>
+        svc.validateCancellation({ id: 'bob', role: UserRole.APPROVER }, 'alice', ChangeRequestStatus.PENDING),
+      ).toThrow(expect.objectContaining({ code: 'CANCELLATION_FORBIDDEN' }));
+    });
+
+    it.each([ChangeRequestStatus.APPROVED, ChangeRequestStatus.REJECTED, ChangeRequestStatus.CANCELLED])(
+      'bloque l annulation d une demande au statut %s',
+      (status) => {
+        expect(() =>
+          svc.validateCancellation({ id: 'alice', role: UserRole.REQUESTER }, 'alice', status),
+        ).toThrow(expect.objectContaining({ code: 'REQUEST_ALREADY_CLOSED' }));
+      },
+    );
+  });
+
   // ─── validateDecision ────────────────────────────────────────────────────
 
   describe('R3 — auto-validation', () => {

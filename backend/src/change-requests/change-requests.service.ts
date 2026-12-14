@@ -41,6 +41,21 @@ export class ChangeRequestsService {
     return cr;
   }
 
+  async cancel(actor: Actor, changeRequestId: string): Promise<ChangeRequest> {
+    const cr = await this.changeRequestRepo.findOne({ where: { id: changeRequestId } });
+    if (!cr) throw new NotFoundException('Demande introuvable');
+
+    this.mapDomainError(() =>
+      this.domainService.validateCancellation(actor, cr.requesterId, cr.status),
+    );
+
+    const prevStatus = cr.status;
+    cr.status = ChangeRequestStatus.CANCELLED;
+    await this.changeRequestRepo.save(cr);
+    await this.saveAudit(cr.id, actor.id, 'CANCELLED', prevStatus, ChangeRequestStatus.CANCELLED);
+    return cr;
+  }
+
   async decide(actor: Actor, changeRequestId: string, dto: DecideChangeRequestDto): Promise<ChangeRequest> {
     const cr = await this.changeRequestRepo.findOne({ where: { id: changeRequestId } });
     if (!cr) throw new NotFoundException('Demande introuvable');
@@ -130,7 +145,7 @@ export class ChangeRequestsService {
       fn();
     } catch (err) {
       if (err instanceof DomainError) {
-        if (err.code === 'SELF_APPROVAL_FORBIDDEN' || err.code === 'INSUFFICIENT_ROLE') {
+        if (['SELF_APPROVAL_FORBIDDEN', 'INSUFFICIENT_ROLE', 'CANCELLATION_FORBIDDEN'].includes(err.code)) {
           throw new ForbiddenException({ error: err.code, message: err.message });
         }
         throw new ConflictException({ error: err.code, message: err.message });
