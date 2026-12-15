@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Headers, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Headers, Query, BadRequestException } from '@nestjs/common';
 import { ChangeRequestsService } from './change-requests.service.js';
 import { CreateChangeRequestDto } from './dto/create-change-request.dto.js';
 import { DecideChangeRequestDto } from './dto/decide-change-request.dto.js';
@@ -54,8 +54,8 @@ export class ChangeRequestsController {
   }
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findAll(@Query('status') status?: string) {
+    return this.service.findAll(status);
   }
 
   @Get(':id')

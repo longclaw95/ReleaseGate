@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -105,7 +105,13 @@ export class ChangeRequestsService {
     return cr;
   }
 
-  async findAll(): Promise<ChangeRequest[]> {
+  async findAll(status?: string): Promise<ChangeRequest[]> {
+    if (status) {
+      if (!Object.values(ChangeRequestStatus).includes(status as ChangeRequestStatus)) {
+        throw new BadRequestException(`Statut invalide : ${status}`);
+      }
+      return this.changeRequestRepo.find({ where: { status: status as ChangeRequestStatus } });
+    }
     return this.changeRequestRepo.find();
   }
 
