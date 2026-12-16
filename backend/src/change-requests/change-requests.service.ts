@@ -111,13 +111,19 @@ export class ChangeRequestsService {
       if (!Object.values(ChangeRequestStatus).includes(status as ChangeRequestStatus)) {
         throw new BadRequestException(`Statut invalide : ${status}`);
       }
-      return this.changeRequestRepo.find({ where: { status: status as ChangeRequestStatus } });
+      return this.changeRequestRepo.find({
+        where: { status: status as ChangeRequestStatus },
+        order: { createdAt: 'DESC' },
+      });
     }
-    return this.changeRequestRepo.find();
+    return this.changeRequestRepo.find({ order: { createdAt: 'DESC' } });
   }
 
   async findOne(id: string): Promise<ChangeRequest> {
-    const cr = await this.changeRequestRepo.findOne({ where: { id } });
+    const cr = await this.changeRequestRepo.findOne({
+      where: { id },
+      relations: ['auditEntries'],
+    });
     if (!cr) throw new NotFoundException('Demande introuvable');
     return cr;
   }
