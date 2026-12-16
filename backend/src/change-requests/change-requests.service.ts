@@ -81,14 +81,15 @@ export class ChangeRequestsService {
       justification: dto.justification,
     });
 
-    await this.decisionRepo.save(newDecision);
-    cr.decisions.push(newDecision);
-
+    // computeNewStatus reçoit les décisions AVANT la nouvelle — on pousse après.
     const newStatus = this.domainService.computeNewStatus(dto.type, cr.riskLevel, cr.decisions, {
       deciderId: actor.id,
       type: dto.type,
       deciderRole: actor.role,
     });
+
+    await this.decisionRepo.save(newDecision);
+    cr.decisions.push(newDecision);
 
     const prevStatus = cr.status;
     cr.status = newStatus;
