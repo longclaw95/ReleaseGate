@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ChangeRequestsService } from './change-requests.service.js';
 import { ChangeRequest } from '../domain/change-request/change-request.entity.js';
 import { Decision } from '../domain/change-request/decision.entity.js';
@@ -147,11 +147,87 @@ describe('ChangeRequestsService', () => {
       expect(cr.status).toBe(ChangeRequestStatus.REJECTED);
     });
 
+    it('HIGH — APPROVER puis MANAGER → APPROVED (R5, vérif fix double-comptage)', async () => {
+      const approverDecision = {
+        id: 'd-1', changeRequestId: 'cr-1', deciderId: 'bob',
+        deciderRole: UserRole.APPROVER, type: DecisionType.APPROVAL,
+        justification: 'OK', createdAt: new Date(), changeRequest: null as any,
+      };
+      crRepo.findOne.mockResolvedValue(
+        pendingCr({ riskLevel: RiskLevel.HIGH, decisions: [approverDecision] }),
+      );
+      const cr = await service.decide(carol, 'cr-1', { type: DecisionType.APPROVAL, justification: 'Validé manager' });
+      expect(cr.status).toBe(ChangeRequestStatus.APPROVED);
+    });
+
     it('lève NotFoundException si id inconnu', async () => {
       crRepo.findOne.mockResolvedValue(null);
       await expect(
         service.decide(bob, 'unknown', { type: DecisionType.APPROVAL, justification: 'OK' }),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ── findAll ──────────────────────────────────────────────────────────────────
+
+  describe('findAll', () => {
+    it('retourne toutes les demandes sans filtre', async () => {
+      crRepo.find.mockResolvedValue([pendingCr()]);
+      const result = await service.findAll();
+      expect(result).toHaveLength(1);
+      expect(crRepo.find).toHaveBeenCalledWith({ order: { createdAt: 'DESC' } });
+    });
+
+    it('filtre par statut PENDING', async () => {
+      crRepo.find.mockResolvedValue([pendingCr()]);
+      const result = await service.findAll('PENDING');
+      expect(result).toHaveLength(1);
+      expect(crRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { status: ChangeRequestStatus.PENDING } }),
+      );
+    });
+
+    it('lève BadRequestException pour un statut inconnu', async () => {
+      await expect(service.findAll('INVALID')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ── findOne ──────────────────────────────────────────────────────────────────
+
+  describe('findOne', () => {
+    it('retourne la demande trouvée', async () => {
+      crRepo.findOne.mockResolvedValue(pendingCr());
+      const cr = await service.findOne('cr-1');
+      expect(cr.id).toBe('cr-1');
+    });
+
+    it('lève NotFoundException si id inconnu', async () => {
+      crRepo.findOne.mockResolvedValue(null);
+      await expect(service.findOne('unknown')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ── getHistory ───────────────────────────────────────────────────────────────
+
+  describe('getHistory', () => {
+    it('retourne les entrées d audit dans l ordre chronologique', async () => {
+      const entries = [
+        { id: 'a1', action: 'CREATED', occurredAt: new Date('2026-12-15T10:00:00Z') },
+        { id: 'a2', action: 'DECISION_APPROVED', occurredAt: new Date('2026-12-15T11:00:00Z') },
+      ];
+      auditRepo.find.mockResolvedValue(entries);
+      const result = await service.getHistory('cr-1');
+      expect(result).toHaveLength(2);
+      expect(result[0].action).toBe('CREATED');
+      expect(auditRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { changeRequestId: 'cr-1' }, order: { occurredAt: 'ASC' } }),
+      );
+    });
+
+    it('retourne un tableau vide si pas d historique', async () => {
+      auditRepo.find.mockResolvedValue([]);
+      const result = await service.getHistory('cr-inconnu');
+      expect(result).toHaveLength(0);
     });
   });
 });
