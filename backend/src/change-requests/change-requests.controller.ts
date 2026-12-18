@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Headers, Query, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Headers, Query, BadRequestException } from '@nestjs/common';
 import { ChangeRequestsService } from './change-requests.service.js';
 import { CreateChangeRequestDto } from './dto/create-change-request.dto.js';
 import { DecideChangeRequestDto } from './dto/decide-change-request.dto.js';
@@ -26,6 +26,7 @@ export class ChangeRequestsController {
   constructor(private readonly service: ChangeRequestsService) {}
 
   @Post()
+  @HttpCode(201)
   create(
     @Headers('x-user-id') userId: string,
     @Headers('x-user-role') userRole: string,
@@ -35,6 +36,7 @@ export class ChangeRequestsController {
   }
 
   @Post(':id/decisions')
+  @HttpCode(201)
   decide(
     @Headers('x-user-id') userId: string,
     @Headers('x-user-role') userRole: string,
@@ -45,6 +47,7 @@ export class ChangeRequestsController {
   }
 
   @Delete(':id')
+  @HttpCode(200)
   cancel(
     @Headers('x-user-id') userId: string,
     @Headers('x-user-role') userRole: string,
@@ -54,16 +57,19 @@ export class ChangeRequestsController {
   }
 
   @Get()
+  @HttpCode(200)
   findAll(@Query('status') status?: string) {
     return this.service.findAll(status);
   }
 
   @Get(':id')
+  @HttpCode(200)
   findOne(@Param('id') id: string) {
     return this.service.findOne(id);
   }
 
   @Get(':id/history')
+  @HttpCode(200)
   getHistory(@Param('id') id: string) {
     return this.service.getHistory(id);
   }
